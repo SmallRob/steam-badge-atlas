@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Steam Badge Atlas · 离线实渲预览夹具</title>
+<style>
+  body { margin: 0; background: #171a21; font-family: "Motiva Sans", "Microsoft YaHei", Arial, sans-serif; color: #c7d5e0; }
+  .preview-topbar { height: 72px; background: #1b2838; border-bottom: 1px solid rgba(102,192,244,.15); display: flex; align-items: center; padding: 0 48px; box-sizing: border-box; }
+  .preview-topbar .brand { font-size: 22px; font-weight: 800; color: #fff; letter-spacing: .5px; }
+  .preview-topbar nav { margin-left: 40px; display: flex; gap: 26px; font-size: 14px; color: #8f98a0; }
+  .preview-topbar nav b { color: #66c0f4; font-weight: 600; }
+  .preview-topbar .right { margin-left: auto; font-size: 12px; color: #6b7280; }
+  .preview-hero { max-width: 1180px; margin: 20px auto 0; }
+  .profile_small_header_texture { position: relative; display: flex; align-items: center; gap: 22px; padding: 22px 26px; min-height: 150px; background: linear-gradient(90deg, rgba(32,58,83,.95), rgba(23,36,56,.95)); border-radius: 8px; box-sizing: border-box; }
+  .profile_small_header_avatar a { display: block; width: 136px; height: 136px; position: relative; }
+  .profile_small_header_avatar img { width: 100%; height: 100%; border-radius: 10px; display: block; }
+  .profile_small_header_text { min-width: 240px; }
+  .profile_small_header_text h2 { margin: 0 0 6px; color: #fff; font-size: 24px; }
+  .profile_small_header_text p { margin: 4px 0; color: #8f98a0; font-size: 13px; }
+  .profile_xp_block { margin-left: auto; color: #8f98a0; font-size: 13px; }
+  .profile_badges_header { margin: 20px 26px 8px; font-size: 22px; color: #e5e7eb; }
+  .badges_sheet { max-width: 1180px; margin: 0 auto; padding: 0 20px; box-sizing: border-box; }
+  .badge_row { display: none; }
+</style>
+</head>
+<body>
+<div class="preview-topbar">
+  <div class="brand">STEAM</div>
+  <nav><span>商店</span><span>社区</span><b>个人资料</b><span>库</span></nav>
+  <div class="right">离线预览夹具 · 全部数据为模拟值</div>
+</div>
+
+<div class="preview-hero">
+  <div class="profile_small_header_texture">
+    <div class="profile_small_header_avatar">
+      <a href="https://steamcommunity.com/id/mockcollector"><img src="https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/avatar_mock.png"></a>
+    </div>
+    <div class="profile_small_header_text">
+      <h2 class="profile_small_header_name"><a href="https://steamcommunity.com/profiles/76561190012345678">黑曜收藏家</a></h2>
+      <p>等级 48 · Steam ID 76561190012345678</p>
+      <div style="font-size:12px;color:#8f98a0">
+        <a class="profile_count_link" href="https://steamcommunity.com/profiles/76561190012345678/games" style="margin-right:14px"><span class="profile_count_link_total">486</span> 款游戏</a>
+        <a class="profile_count_link" href="https://steamcommunity.com/profiles/76561190012345678/friends"><span class="profile_count_link_total">328</span> 位好友</a>
+      </div>
+    </div>
+    <div class="profile_xp_block">等级 48 · 96,400 XP</div>
+  </div>
+  <div class="profile_badges_header">徽章</div>
+</div>
+
+<div class="badges_sheet" id="badge_sheet"></div>
+<div class="profile_paging">1 2 3</div>
+
+<script>
+'use strict';
+// ================== GM 桩（内存存储 + 离线 GM 请求） ==================
+const __gmStore = new Map();
+window.GM_addStyle = function (css) { const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); };
+window.GM_setValue = function (k, v) { __gmStore.set(k, v); };
+window.GM_getValue = function (k, d) { return __gmStore.has(k) ? __gmStore.get(k) : d; };
+window.GM_deleteValue = function (k) { __gmStore.delete(k); };
+window.GM_listValues = function () { return Array.from(__gmStore.keys()); };
+window.GM_registerMenuCommand = function () { return 1; };
+window.GM_info = { script: { version: '1.35.3', name: 'Steam 徽章分析增强' } };
+
+// ================== 模拟游戏与卡牌行情 ==================
+const GAMES = [
+  { appId: '2358720', name: '黑神话：悟空', cards: 8, collected: 8, level: 4, craft: true, drops: 0, pt: 186.5, base: 1.65, unlock: '2026-10-02 解锁' },
+  { appId: '730', name: 'Counter-Strike 2', cards: 10, collected: 10, level: 5, craft: false, drops: 2, pt: 612.4, base: 0.58, unlock: '2025-12-18 解锁' },
+  { appId: '1245620', name: 'ELDEN RING', cards: 12, collected: 9, level: 2, craft: false, drops: 3, pt: 224.8, base: 1.95, unlock: '2026-08-21 解锁' },
+  { appId: '1086940', name: 'Baldur\'s Gate 3', cards: 10, collected: 10, level: 1, craft: true, drops: 4, pt: 342.1, base: 1.22, unlock: '2026-09-14 解锁' },
+  { appId: '1091500', name: 'Cyberpunk 2077', cards: 8, collected: 6, level: 2, craft: false, drops: 2, pt: 145.0, base: 1.48, unlock: '2026-06-11 解锁' },
+  { appId: '413150', name: 'Stardew Valley', cards: 12, collected: 12, level: 5, craft: true, drops: 0, pt: 310.7, base: 0.82, unlock: '2025-11-03 解锁' },
+  { appId: '1145360', name: 'Hades', cards: 8, collected: 8, level: 3, craft: false, drops: 1, pt: 98.3, base: 2.35, unlock: '2026-04-09 解锁' },
+  { appId: '582010', name: 'Monster Hunter: World', cards: 15, collected: 11, level: 3, craft: false, drops: 2, pt: 428.6, base: 0.96, unlock: '2026-02-27 解锁' },
+  { appId: '292030', name: 'The Witcher 3: Wild Hunt', cards: 10, collected: 10, level: 2, craft: false, drops: 0, pt: 267.2, base: 1.12, unlock: '2025-10-19 解锁' },
+  { appId: '1174180', name: 'Red Dead Redemption 2', cards: 10, collected: 7, level: 1, craft: false, drops: 5, pt: 203.9, base: 1.78, unlock: '2026-07-08 解锁' },
+  { appId: '814380', name: 'Sekiro: Shadows Die Twice', cards: 10, collected: 10, level: 4, craft: true, drops: 0, pt: 164.0, base: 2.12, unlock: '2026-05-25 解锁' },
+  { appId: '367520', name: 'Hollow Knight', cards: 14, collected: 14, level: 2, craft: false, drops: 3, pt: 89.5, base: 0.74, unlock: '2026-03-17 解锁' },
+  { appId: '105600', name: 'Terraria', cards: 12, collected: 12, level: 5, craft: false, drops: 0, pt: 521.0, base: 0.42, unlock: '2025-09-30 解锁' },
+  { appId: '1687950', name: 'Persona 5 Royal', cards: 12, collected: 10, level: 3, craft: false, drops: 2, pt: 178.2, base: 1.55, unlock: '2026-11-01 解锁' },
+  { appId: '588650', name: 'Dead Cells', cards: 10, collected: 10, level: 3, craft: true, drops: 1, pt: 132.6, base: 0.89, unlock: '2026-01-20 解锁' },
+  { appId: '504230', name: 'Celeste', cards: 12, collected: 8, level: 1, craft: false, drops: 3, pt: 64.8, base: 1.05, unlock: '2026-08-05 解锁' },
+  { appId: '570', name: 'Dota 2', cards: 16, collected: 16, level: 5, craft: false, drops: 0, pt: 890.2, base: 0.35, unlock: '2025-08-16 解锁' },
+  { appId: '782330', name: 'DOOM Eternal', cards: 10, collected: 10, level: 2, craft: false, drops: 0, pt: 77.4, base: 1.36, unlock: '2026-04-28 解锁' },
+];
+
+const CARD_NOUNS = ['星轨', '余烬', '苍穹', '月蚀', '银翼', '霜刃', '秘境', '龙魂', '破晓', '幻影', '潮汐', '雷鸣', '琥珀', '玄冰', '苍穹'];
+
+function cardPrice(appIdx, i, foil) {
+  const g = GAMES[appIdx];
+  const wave = Math.sin((appIdx + 1) * 3.7 + i * 1.9) * 0.42 + 0.55;
+  const price = g.base * wave + i * 0.04 + 0.18;
+  const val = foil ? price * (7 + (appIdx % 5) * 2.2) : price;
+  return '¥ ' + val.toFixed(2);
+}
+
+function marketPayloadFor(appId) {
+  const idx = GAMES.findIndex(g => g.appId === String(appId));
+  const g = GAMES[idx >= 0 ? idx : 0];
+  const results = [];
+  for (let i = 1; i <= g.cards; i++) {
+    const baseHash = `${g.appId}-Card_${i}`;
+    results.push({
+      name: `${g.name} ${CARD_NOUNS[(i - 1) % CARD_NOUNS.length]} (集换式卡牌)`,
+      strMinSellSubtotal: cardPrice(idx, i, false),
+      cSellOrders: String(80 + ((appId + i * 37) % 420)),
+      cBuyOrders: String(40 + ((appId + i * 17) % 180)),
+      asset_description: {
+        market_hash_name: baseHash,
+        market_name: `${CARD_NOUNS[(i - 1) % CARD_NOUNS.length]}`,
+        classid: '10' + String(appId).slice(0, 4) + String(i).padStart(2, '0'),
+        type: 'Trading Card',
+        icon_url: `mock_card_${g.appId}_${i}`,
+        icon_url_large: `mock_card_${g.appId}_${i}_large`,
+      },
+    });
+    results.push({
+      name: `${g.name} ${CARD_NOUNS[(i - 1) % CARD_NOUNS.length]} (Foil Trading Card)`,
+      strMinSellSubtotal: cardPrice(idx, i, true),
+      cSellOrders: String(12 + ((i * 23) % 60)),
+      asset_description: {
+        market_hash_name: baseHash.replace(`Card_${i}`, `FoilCard_${i}`) + ' (Foil)',
+        market_name: `${CARD_NOUNS[(i - 1) % CARD_NOUNS.length]} (Foil)`,
+        classid: '20' + String(appId).slice(0, 4) + String(i).padStart(2, '0'),
+        type: 'Trading Card',
+        icon_url: `mock_card_${g.appId}_${i}_foil`,
+        icon_url_large: `mock_card_${g.appId}_${i}_foil_large`,
+      },
+    });
+  }
+  return { success: true, data: { results, total_count: results.length, start: 0 } };
+}
+
+window.g_steamID = '76561190012345678';
+window.g_strProfileURL = 'https://steamcommunity.com/profiles/76561190012345678';
+
+// GM 请求离线兜底：市场 actions 与 dynamicstore 返回模拟数据，其余非主动模块快速失败，绝不触外网
+window.GM_xmlhttpRequest = function (opts) {
+  const url = String((opts && opts.url) || '');
+  const finish = (status, obj) => {
+    const text = typeof obj === 'string' ? obj : JSON.stringify(obj || '');
+    if (opts && typeof opts.onload === 'function') {
+      opts.onload({ status, responseText: text, response: text, responseHeaders: 'content-type: application/json\r\n' });
+    }
+  };
+  if (url.indexOf('/market/actions') !== -1) {
+    let appId = '';
+    try {
+      const qp = JSON.parse(new URL(url).searchParams.get('qp') || '[]');
+      appId = String((qp[0] && qp[0].filters && qp[0].filters.Game && qp[0].filters.Game[0]) || '').replace('app_', '');
+    } catch (e) {}
+    setTimeout(() => finish(200, marketPayloadFor(appId)), 25);
+  } else if (url.indexOf('dynamicstore/userdata') !== -1) {
+    setTimeout(() => finish(200, { owned: GAMES.map(g => Number(g.appId)) }), 25);
+  } else if (url.indexOf('/inventory/') !== -1) {
+    const assets = [], descriptions = [], seenCls = new Set();
+    GAMES.forEach((g) => {
+      const extra = (g.cards - g.collected) + (g.appId.length % 5) + 1;
+      for (let i = 1; i <= g.cards; i++) {
+        const cls = '10' + String(g.appId).slice(0, 4) + String(i).padStart(2, '0');
+        if (!seenCls.has(cls)) {
+          seenCls.add(cls);
+          descriptions.push({ appid: 753, classid: cls, instanceid: '0', icon_url: `mock_card_${g.appId}_${i}`, market_hash_name: `${g.appId}-Card_${i}`, market_name: `Card ${i}`, name: `${CARD_NOUNS[(i - 1) % CARD_NOUNS.length]}`, tradable: 1, marketable: 1, type: 'Trading Card' });
+        }
+        const copies = i <= extra ? 2 : 1;
+        for (let c = 0; c < copies; c++) assets.push({ assetid: String(1000000000 + Number(g.appId) % 1000000 * 1000 + i * 10 + c), classid: cls, instanceid: '0', amount: '1' });
+      }
+    });
+    setTimeout(() => finish(200, { success: 1, more_items: 0, total_inventory_count: assets.length, assets, descriptions }), 40);
+  } else {
+    setTimeout(() => finish(404, ''), 20);
+  }
+  return { abort() {} };
+};
+
+// 页面 fetch：同源市场 actions 走模拟行情，dynamicstore 返回已拥有 AppID，其余 Steam URL 走本地兜底
+const __origFetch = window.fetch ? window.fetch.bind(window) : null;
+window.fetch = function (input, init) {
+  const url = String(typeof input === 'string' ? input : (input && input.url) || '');
+  if (url.indexOf('steamcommunity.com/market/actions') !== -1) {
+    let appId = '';
+    try {
+      const u = new URL(url);
+      const qp = JSON.parse(u.searchParams.get('qp') || '[]');
+      const gFilter = (qp[0] && qp[0].filters && qp[0].filters.Game && qp[0].filters.Game[0]) || '';
+      appId = String(gFilter).replace('app_', '');
+    } catch (e) {}
+    return Promise.resolve(new Response(JSON.stringify(marketPayloadFor(appId)), {
+      status: 200, headers: { 'Content-Type': 'application/json' },
+    }));
+  }
+  if (url.indexOf('dynamicstore/userdata') !== -1) {
+    return Promise.resolve(new Response(JSON.stringify({ owned: GAMES.map(g => Number(g.appId)) }), {
+      status: 200, headers: { 'Content-Type': 'application/json' },
+    }));
+  }
+  if (url.indexOf('steamcommunity.com') !== -1 || url.indexOf('steampowered.com') !== -1 || url.indexOf('steamcardexchange') !== -1) {
+    return Promise.resolve(new Response('', { status: 404 }));
+  }
+  if (__origFetch) return __origFetch(input, init);
+  return Promise.reject(new Error('no fetch'));
+};
+
+// 生成 Steam 原版结构徽章行
+const sheet = document.getElementById('badge_sheet');
+GAMES.forEach(g => {
+  const row = document.createElement('div');
+  row.className = 'badge_row';
+  const levelXp = g.level * 100;
+  const craftHtml = g.craft ? '<a class="badge_craft_button">收集齐全</a>' : '';
+  let ownedImgs = '';
+  for (let i = 1; i <= Math.min(g.collected, 8); i++) {
+    ownedImgs += `<div class="badge_progress_card owned"><img src="https://community.fastly.steamstatic.com/economy/image/mock_card_${g.appId}_${i}/128fx128f"></div>`;
+  }
+  row.innerHTML = `
+    <a class="badge_row_overlay" href="https://steamcommunity.com/id/mockcollector/gamecards/${g.appId}"></a>
+    <div class="badge_info">
+      <div class="badge_info_image"><img src="https://community.cloudflare.steamstatic.com/steamcommunity/public/images/items/badge_icon_${g.appId}_${g.level}.png"></div>
+      <div class="badge_info_title badge_title">${g.name}</div>
+      <div class="badge_info_description">${g.level} 级 · ${levelXp} 点经验值</div>
+      <div class="badge_info_unlocked">${g.unlock}</div>
+      <div class="badge_progress_info"><span class="badge_progress_text">${g.collected} / ${g.cards}</span>${craftHtml}</div>
+    </div>
+    <div class="badge_title_stats">
+      <div class="badge_title_stats_drops"><span class="progress_info_bold">${g.drops} 张剩余卡牌掉落</span></div>
+      <div class="badge_title_stats_playtime">${g.pt.toFixed(1)} 小时</div>
+    </div>
+    <div class="badge_cards">${ownedImgs}</div>
+  `;
+  sheet.appendChild(row);
+});
+
+// 再补 12 枚仅部分进度 / 未解锁的游戏徽章，让总览更饱满（轻量克隆前几行改参数）
+GAMES.slice(0, 12).forEach((base, k) => {
+  const g = { ...base, appId: String(Number(base.appId) + 7000000), name: base.name + ' · 资料片', level: (k % 2) + 1, collected: Math.max(2, base.collected - 4), craft: false, unlock: '' };
+  const row = document.createElement('div');
+  row.className = 'badge_row';
+  row.innerHTML = `
+    <a class="badge_row_overlay" href="https://steamcommunity.com/id/mockcollector/gamecards/${g.appId}"></a>
+    <div class="badge_info">
+      <div class="badge_info_image"><img src="https://community.cloudflare.steamstatic.com/steamcommunity/public/images/items/badge_icon_${g.appId}_${g.level}.png"></div>
+      <div class="badge_info_title badge_title">${g.name}</div>
+      <div class="badge_info_description">${g.level} 级 · ${g.level * 100} 点经验值</div>
+      <div class="badge_progress_info"><span class="badge_progress_text">${g.collected} / ${g.cards}</span></div>
+    </div>
+    <div class="badge_title_stats"><div class="badge_title_stats_playtime">${(g.pt * 0.3).toFixed(1)} 小时</div></div>
+  `;
+  sheet.appendChild(row);
+});
+
+// 动态映射资料片 appId 到母游戏行情（在 mock 中兜底）
+window.__SBC_PREVIEW_STAGE__ = {
+  async openAnalysis(tab) {
+    const existingTab = Array.from(document.querySelectorAll('.sbc-ap-tab')).find(t => t.offsetParent !== null);
+    if (!existingTab) {
+      const btn = document.getElementById('sbc-analysis-btn');
+      if (btn) btn.click();
+    }
+    await new Promise(r => setTimeout(r, 900));
+    if (tab) {
+      const t = document.querySelector(`.sbc-ap-tab[data-tab="${tab}"]`);
+      if (t) t.click();
+    }
+    await new Promise(r => setTimeout(r, 1200));
+  },
+  async openTrade(tab) {
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true });
+    document.dispatchEvent(esc);
+    document.body.dispatchEvent(esc);
+    await new Promise(r => setTimeout(r, 400));
+    const openBtn = document.getElementById('sbc-trade-open');
+    if (openBtn && !document.getElementById('sbc-trade-tabs')) openBtn.click();
+    await new Promise(r => setTimeout(r, 600));
+    const scanBtns = Array.from(document.querySelectorAll('button')).filter(b => /扫描我的库存|重新扫描/.test(b.textContent || '') && b.offsetParent !== null);
+    if (scanBtns.length && !window.__SBC_INV_SCANNED__) { window.__SBC_INV_SCANNED__ = true; scanBtns[0].click(); await new Promise(r => setTimeout(r, 2500)); }
+    if (tab) {
+      const t = document.querySelector(`[data-trade-tab="${tab}"]`);
+      if (t) t.click();
+    }
+    await new Promise(r => setTimeout(r, 1500));
+    return true;
+  },
+};
+</script>
+<script src="../steam-badges-card-view.user.js"></script>
+</body>
+</html>

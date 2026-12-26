@@ -1,0 +1,11 @@
+{
+  "name": "steam-badge-atlas",
+  "version": "1.35.3",
+  "private": true,
+  "description": "Steam 徽章分析交易增强：徽章卡片化、社区市场行情、缺口集卡、回本测算、闲置卖卡、合卡追梦与交易推荐",
+  "license": "LicenseRef-MITNC-1.0",
+  "scripts": {
+    "test": "node test/run-all.js",
+    "preview": "node preview/serve.js"
+  }
+}
